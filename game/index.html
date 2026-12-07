@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mercusuar Terakhir — Point and Click</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23ffb347'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #fff3d6;
+    --panel: rgba(8, 20, 38, 0.88);
+    --border: #2c4a63;
+    --accent: #ffb347;
+    --good: #7fd08a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #081426; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #wrap { position: fixed; inset: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; backdrop-filter: blur(2px); }
+
+  #topbar { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+  #topbar .scene { font-family: Georgia, serif; font-size: 20px; font-weight: bold; letter-spacing: 0.5px; }
+  #topbar .stat { font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #topbar .stat b { color: var(--accent); }
+  #topbar .spacer { flex: 1; }
+  #topbar button, .overlay button { cursor: pointer; background: #14324a; color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px; font-size: 14px; }
+  #topbar button:hover, .overlay button:hover { background: #1d4565; border-color: var(--accent); }
+  #topbar button[aria-pressed="true"] { background: var(--accent); color: #101820; }
+
+  #navigator { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; padding: 7px 12px; align-items: center; }
+  #navigator .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border); background: #14324a; color: var(--ink); font-size: 12px; cursor: pointer; padding: 0; }
+  #navigator .dot:hover { border-color: var(--accent); }
+  #navigator .dot.active { background: var(--accent); color: #101820; border-color: var(--accent); font-weight: bold; }
+  #navigator .dot.locked { opacity: 0.4; cursor: not-allowed; }
+  #navigator .navlabel { font-size: 12px; opacity: 0.8; margin-right: 2px; }
+
+  #objectives { position: absolute; top: 108px; left: 10px; width: 250px; padding: 10px 12px; font-size: 13.5px; }
+  #objectives h2 { margin: 0 0 6px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); }
+  #objectives ul { margin: 0; padding: 0; list-style: none; }
+  #objectives li { padding: 3px 0 3px 22px; position: relative; line-height: 1.35; opacity: 0.85; }
+  #objectives li::before { content: "○"; position: absolute; left: 0; color: var(--accent); }
+  #objectives li.done { opacity: 0.55; text-decoration: line-through; }
+  #objectives li.done::before { content: "●"; color: var(--good); }
+  #objectives li.next { opacity: 1; font-weight: bold; }
+  #objectives li.next::before { content: "➤"; }
+
+  #inventory { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 8px; padding: 8px 10px; align-items: center; max-width: 92vw; }
+  #inventory .invlabel { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-right: 2px; }
+  #inventory .slot { width: 74px; min-height: 56px; border: 1px solid var(--border); border-radius: 8px; background: #10233a; color: var(--ink); cursor: pointer; padding: 4px 2px 3px; font-size: 11px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  #inventory .slot:hover { border-color: var(--accent); }
+  #inventory .slot.selected { border-color: var(--accent); background: #2c4a63; box-shadow: 0 0 0 2px var(--accent); }
+  #inventory .slot canvas { width: 26px; height: 26px; }
+  #inventory .empty { font-size: 12px; opacity: 0.6; padding: 0 8px; }
+
+  #dialogue { position: absolute; left: 12px; bottom: 86px; width: min(600px, 92vw); display: none; padding: 12px 14px; gap: 12px; align-items: flex-start; cursor: pointer; }
+  #dialogue.show { display: flex; }
+  #dialogue canvas { width: 64px; height: 64px; flex: none; border-radius: 50%; }
+  #dialogue .dlgbody { flex: 1; }
+  #dialogue .speaker { font-family: Georgia, serif; font-weight: bold; font-size: 16px; color: var(--accent); }
+  #dialogue .speaker .role { font-size: 12px; color: var(--ink); opacity: 0.7; font-weight: normal; margin-left: 6px; }
+  #dialogue .text { font-size: 15.5px; line-height: 1.45; margin-top: 3px; }
+  #dialogue .continue { font-size: 11.5px; opacity: 0.6; text-align: right; margin-top: 6px; }
+
+  #toast { position: absolute; top: 108px; left: 50%; transform: translateX(-50%); padding: 8px 16px; font-size: 15px; display: none; }
+  #toast.show { display: block; }
+  #toast b { color: var(--good); }
+
+  .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(4, 10, 20, 0.55); }
+  .overlay.show { display: flex; }
+  .card { width: min(620px, 92vw); padding: 28px 32px; text-align: center; }
+  .card h1 { font-family: Georgia, serif; font-size: 44px; margin: 0 0 4px; color: var(--accent); letter-spacing: 1px; }
+  .card h2 { font-family: Georgia, serif; font-size: 26px; margin: 0 0 10px; color: var(--accent); }
+  .card p { font-size: 16px; line-height: 1.55; margin: 10px 0; }
+  .card .sub { font-size: 15px; opacity: 0.85; font-style: italic; }
+  .card .row { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
+  .card .row button { font-size: 16px; padding: 10px 18px; }
+  .card .stats { text-align: left; display: inline-block; font-size: 15px; line-height: 1.7; margin-top: 8px; }
+  .card .howto { text-align: left; font-size: 15px; line-height: 1.6; }
+  .card .howto li { margin: 4px 0; }
+  .card .credit { font-size: 12px; opacity: 0.6; margin-top: 16px; }
+  @media (max-width: 700px) {
+    #objectives { display: none; }
+    #topbar .scene { font-size: 16px; }
+    .card h1 { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720" aria-label="Mercusuar Terakhir: klik untuk berjalan dan berinteraksi"></canvas>
+  <p id="status" role="status" aria-live="polite"></p>
+
+  <div id="topbar" class="panel" hidden>
+    <span class="scene" id="sceneName">Dermaga Batu</span>
+    <span class="stat">Waktu <b id="timer">25:00</b></span>
+    <span class="stat">Skor <b id="score">0</b></span>
+    <span class="spacer"></span>
+    <button id="btnSound" type="button" aria-pressed="false">Suara: Nyala</button>
+    <button id="btnHint" type="button">Petunjuk</button>
+    <button id="btnPause" type="button">Jeda</button>
+  </div>
+
+  <div id="navigator" class="panel" hidden><span class="navlabel">Adegan</span></div>
+
+  <div id="objectives" class="panel" hidden>
+    <h2>Tujuan</h2>
+    <ul id="objectiveList"></ul>
+  </div>
+
+  <div id="inventory" class="panel" hidden><span class="invlabel">Tas</span><span class="empty" id="invEmpty">Kosong — klik benda di adegan untuk mengambilnya.</span></div>
+
+  <div id="dialogue" class="panel">
+    <canvas id="portrait" width="96" height="96"></canvas>
+    <div class="dlgbody">
+      <div class="speaker"><span id="dlgName"></span><span class="role" id="dlgRole"></span></div>
+      <div class="text" id="dlgText"></div>
+      <div class="continue">Klik untuk melanjutkan ▸</div>
+    </div>
+  </div>
+
+  <div id="toast" class="panel"></div>
+
+  <div id="titleScreen" class="overlay show">
+    <div class="card panel">
+      <h1>Mercusuar Terakhir</h1>
+      <p class="sub">Lampu mercusuar padam saat badai. Kapal KM Cahaya mendekat tengah malam — nyalakan cahayanya sebelum mereka menabrak karang.</p>
+      <p>Point-and-click misteri di Pulau Karang: bicara dengan warga, cari benda, gabungkan barang, dan nyalakan lampu sebelum tengah malam.</p>
+      <div class="row">
+        <button id="btnStart" type="button">Mulai Bermain</button>
+        <button id="btnContinue" type="button" hidden>Lanjutkan</button>
+        <button id="btnHow" type="button">Cara Bermain</button>
+      </div>
+      <p class="credit">Karya orisinal — gambar, suara, dan musik dibuat di dalam game ini. Tanpa unduhan, tanpa internet.</p>
+    </div>
+  </div>
+
+  <div id="howScreen" class="overlay">
+    <div class="card panel">
+      <h2>Cara Bermain</h2>
+      <ul class="howto">
+        <li><b>Klik adegan</b> — Nadia berjalan ke sana. Klik benda atau orang untuk berinteraksi.</li>
+        <li><b>Titik berkilau</b> menandai yang bisa dipakai. Arahkan kursor: bicara, ambil, lihat, atau pergi.</li>
+        <li><b>Tas di bawah:</b> klik sebuah benda untuk memilihnya, lalu klik benda lain untuk menggabungkan — atau klik adegan untuk memakainya.</li>
+        <li><b>Botol pesan</b> bisa dibaca: klik botolnya di tas.</li>
+        <li><b>Esc</b> jeda, <b>H</b> petunjuk, <b>M</b> bisu. Permainan tersimpan otomatis.</li>
+        <li><b>Tujuan:</b> minyak lampu + lensa + pemantik → lampu lengkap → nyalakan di Ruang Lampu.</li>
+      </ul>
+      <div class="row"><button id="btnHowClose" type="button">Kembali</button></div>
+    </div>
+  </div>
+
+  <div id="pauseScreen" class="overlay">
+    <div class="card panel">
+      <h2>Jeda</h2>
+      <p>Badai menunggu. Mercusuar juga.</p>
+      <div class="row">
+        <button id="btnResume" type="button">Lanjutkan</button>
+        <button id="btnRestart" type="button">Mulai Ulang</button>
+        <button id="btnMenu" type="button">Menu Utama</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="victoryScreen" class="overlay">
+    <div class="card panel">
+      <h2>Cahaya Menyala!</h2>
+      <p> Sorot mercusuar menyapu laut — KM Cahaya berbelok menjauhi karang. Pulau Karang selamat malam ini, berkat Nadia.</p>
+      <div class="stats" id="victoryStats"></div>
+      <div class="row"><button id="btnAgain" type="button">Main Lagi</button></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
